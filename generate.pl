@@ -256,7 +256,7 @@ sub slide_html {
         my $lower = lower_third_html($slide);
         return <<"HTML";
   <div $attr>
-    <video playsinline preload="none" src="$src"></video>
+    <video playsinline preload="none" data-src="$src"></video>
 $lower  </div>
 HTML
     }

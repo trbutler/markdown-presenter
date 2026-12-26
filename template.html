@@ -302,10 +302,10 @@
   }
   .lt-title {
     flex: 1;
-    background: rgba(60, 75, 41, 0.5);
+    background: rgba(139, 30, 30, 0.90);
     font-weight: 400;
     font-size: 3.15vh;
-    color: rgba(255, 255, 255, 0.94);
+    color: #ffffff;
   }
 
   @keyframes fadeInContent {
@@ -584,17 +584,38 @@
     advanceTimer = setTimeout(nextSlide, deck.autoAdvance);
   }
 
+  function releaseVideo(video) {
+    if (!video || !video.getAttribute('src')) return;
+    video.pause();
+    video.removeAttribute('src');
+    video.load(); // resets the element and drops its buffered data and decoder
+  }
+
   function showSlide(n) {
     if (!playOrder.length) return;
     document.querySelectorAll('.slide').forEach(s => {
       s.classList.remove('active');
       s.setAttribute('aria-hidden', 'true');
     });
-    document.querySelectorAll('video').forEach(video => {
-      video.pause();
-    });
     const item = playOrder[n];
     const slide = item.slide;
+    // Multi-hour playlists: pause every video, and release the media data of
+    // videos that are not the outgoing or incoming slide, so buffers and
+    // decoders do not pile up as the playlist goes on.
+    const outgoing = playOrder[current] && playOrder[current].slide;
+    document.querySelectorAll('video').forEach(video => {
+      video.pause();
+      const owner = video.closest('.slide');
+      if (owner !== slide && owner !== outgoing) releaseVideo(video);
+    });
+    if (outgoing && outgoing !== slide) {
+      // Keep the outgoing frame visible through the 0.6 s cross-fade, then release it.
+      const old = outgoing.querySelector('video');
+      if (old) setTimeout(() => {
+        const now = playOrder[current] && playOrder[current].slide;
+        if (now !== outgoing) releaseVideo(old);
+      }, 700);
+    }
     slide.classList.add('active');
     slide.removeAttribute('aria-hidden');
     current = n;
@@ -622,6 +643,7 @@
         video.addEventListener('loadeddata', () => {
           if (playOrder[current] && playOrder[current].slide === slide) clearTimeout(advanceTimer);
         }, { once: true });
+        if (!video.getAttribute('src')) video.setAttribute('src', video.dataset.src || slide.dataset.video);
         video.load();
         try { video.currentTime = 0; } catch (err) {}
         video.play().catch(() => {});
